@@ -118,11 +118,10 @@
       const statusDiv = document.getElementById('status');
       const submitBtn = document.getElementById('submitBtn');
 
-      // Загрузка свободных номеров при открытии страницы
       async function loadFreeNumbers() {
         try {
           const res = await fetch(API_URL + '?action=getFreeNumbers');
-          if (!res.ok) throw new Error('Ошибка сети');
+          if (!res.ok) throw new Error('Network error');
           const data = await res.json();
 
           if (data.success && data.numbers && data.numbers.length > 0) {
@@ -146,7 +145,6 @@
         }
       }
 
-      // Обработка отправки формы
       submitBtn.addEventListener('click', async () => {
         const number = document.getElementById('number').value;
         const lastName = document.getElementById('lastName').value;
@@ -174,19 +172,16 @@
           const res = await fetch(API_URL, {
             method: 'POST',
             body: formData
-            // ВАЖНО: НЕ ставим Content-Type вручную. Браузер сам поставит multipart/form-data с boundary.
           });
 
-          if (!res.ok) throw new Error('Ошибка сети');
+          if (!res.ok) throw new Error('Network error');
 
           const data = await res.json();
 
           if (data.success) {
             statusDiv.className = 'success';
             statusDiv.textContent = data.message || 'Успешно забронировано!';
-            // Опционально: очистить форму
-            document.querySelector('form')?.reset();
-            loadFreeNumbers(); // обновить список номеров
+            loadFreeNumbers();
           } else {
             statusDiv.className = 'error';
             statusDiv.textContent = data.message || 'Ошибка бронирования';
@@ -198,7 +193,6 @@
         }
       });
 
-      // Запуск при загрузке страницы
       loadFreeNumbers();
     </script>
   </body>
