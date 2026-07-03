@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <title>Бронирование номера</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 600px; margin: 40px auto; padding: 20px; }
+    label { display: block; margin-top: 15px; font-weight: bold; }
+    input, select { width: 100%; padding: 8px; margin-top: 5px; box-sizing: border-box; }
+    button { margin-top: 25px; padding: 10px 20px; background: #007bff; color: white; border: none; cursor: pointer; }
+    button:disabled { background: #ccc; }
+    #status { margin-top: 15px; font-weight: bold; }
+    .error { color: red; }
+    .success { color: green; }
+  </style>
+</head>
+<body>
+  <h2>Выберите номер и заполните данные</h2>
+
+  <label>Номер (доступны только свободные)</label>
+  <select id="numberSelect" disabled>
+    <option value="">Загрузка номеров…</option>
+  </select>
+
+  <label>Фамилия</label>
+  <input type="text" id="lastName" required />
+
+  <label>Имя</label>
+  <input type="text" id="firstName" required />
+
+  <label>Отчество</label>
+  <input type="text" id="middleName" required />
+
+  <label>Дата рождения</label>
+  <input type="date" id="birthDate" required />
+
+  <label>Размер одежды</label>
+  <input type="text" id="sizeClothes" placeholder="например, M, 48" required />
+
+  <label>Размер ноги</label>
+  <input type="text" id="sizeFoot" placeholder="например, 42" required />
+
+  <button id="submitBtn" disabled>Забронировать</button>
+  <div id="status"></div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwz4zi9m1_ZzxkdjC6NbmROhhPGZXJfZwtlWErdxvJBoBSvrf8qxmQ6mhOxcRd9gpnE/exec';
+
+    async function loadNumbers() {
+      const select = document.getElementById('numberSelect');
+      const btn = document.getElementById('submitBtn');
+      select.innerHTML = '<option value="">Загрузка…</option>';
+      select.disabled = true;
+      btn.disabled = true;
+
+      try {
+        const res = await fetch(API_URL + '?action=getFreeNumbers');
+        const data = await res.json();
+        select.innerHTML = '';
+        if (data.success && data.numbers && data.numbers.length > 0) {
+          data.numbers.forEach(n => {
+            const opt = document.createElement('option');
+            opt.value = n;
+            opt.textContent = n;
+            select.appendChild(opt);
+          });
+          select.disabled = false;
+          btn.disabled = false;
+        } else if (data.numbers && data.numbers.length === 0) {
+          select.innerHTML = '<option>Нет свободных номеров</option>';
+          btn.disabled = true;
+        } else {
+          throw new Error('Не удалось получить номера');
+        }
+      } catch (e) {
+        select.innerHTML = '<option>Ошибка загрузки</option>';
+        document.getElementById('status').textContent = 'Ошибка: ' + e.message;
+        document.getElementById('status').className = 'error';
+      }
+    }
+
+    document.getElementById('submitBtn').addEventListener('click', async () => {
+      const number = document.getElementById('numberSelect').value;
+      const lastName = document.getElementById('lastName').value;
+      const firstName = document.getElementById('firstName').value;
+      const middleName = document.getElementById('middleName').value;
+      const birthDate = document.getElementById('birthDate').value;
+      const sizeClothes = document.getElementById('sizeClothes').value;
+      const sizeFoot = document.getElementById('sizeFoot').value;
+      const statusDiv = document.getElementById('status');
+
+      if (!number) {
+        statusDiv.textContent = 'Выберите номер';
+        statusDiv.className = 'error';
+        return;
+      }
+
+      statusDiv.textContent = 'Обработка…';
+      statusDiv.className = '';
+
+      const payload = new URLSearchParams({
+        action: 'bookNumber',
+        number,
+        lastName,
+        firstName,
+        middleName,
+        birthDate,
+        sizeClothes,
+        sizeFoot
+      });
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+          body: payload
+        });
+        const data = await res.json();
+
+        if (data.success) {
+          statusDiv.textContent = 'Номер успешно забронирован!';
+          statusDiv.className = 'success';
+          // Блокируем форму после успеха
+          document.querySelectorAll('input, select, button').forEach(el => el.disabled = true);
+          loadNumbers(); // обновить список номеров
+        } else {
+          statusDiv.textContent = data.message || 'Ошибка бронирования';
+          statusDiv.className = 'error';
+          loadNumbers(); // снова обновить список, возможно, кто-то занял номер
+        }
+      } catch (e) {
+        statusDiv.textContent = 'Ошибка связи: ' + e.message;
+        statusDiv.className = 'error';
+      }
+    });
+
+    loadNumbers();
+  </script>
+</body>
+</html>
